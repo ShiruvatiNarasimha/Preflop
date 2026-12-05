@@ -121,6 +121,14 @@ function buildInitialVolumes(): Record<string, number> {
   return vols
 }
 
+function computeInitialPlatformVolume(vols: Record<string, number>): number {
+  let sum = 0
+  for (const key in vols) {
+    sum += vols[key] ?? 0
+  }
+  return sum
+}
+
 function buildSeedTape(): TradeFill[] {
   return [
     {
@@ -216,6 +224,278 @@ function buildSeedTape(): TradeFill[] {
   ]
 }
 
+/**
+ * Fine-grained external ticker store (zero React Context cascade on ticks).
+ * Subscribers listen only to the exact channel key they care about:
+ * - `m:<milestoneId>` for a single milestone's yes cents
+ * - `v:<milestoneId>` for a single milestone's volume
+ * - `t:<personSlug>` for a single person's trajectory spot price
+ * - `tape` for live order-flow tape
+ * - `totalVol` for aggregate platform volume
+ * - `prices` for portfolio valuation when positions exist
+ */
+class MarketTickerStore {
+  yesPrices: Record<string, number> = buildInitialPrices()
+  volumes: Record<string, number> = buildInitialVolumes()
+  trajectoryPrices: Record<string, number> = buildInitialTrajectoryPrices()
+  tape: TradeFill[] = buildSeedTape()
+  totalVolume: number = computeInitialPlatformVolume(this.volumes)
+  priceVersion = 0
+
+  private channels = new Map<string, Set<() => void>>()
+  private intervalId: ReturnType<typeof setInterval> | null = null
+  private subscriberCount = 0
+
+  subscribe = (channel: string, listener: () => void) => {
+    let set = this.channels.get(channel)
+    if (!set) {
+      set = new Set()
+      this.channels.set(channel, set)
+    }
+    set.add(listener)
+    this.subscriberCount++
+    this.ensureRunning()
+    return () => {
+      set?.delete(listener)
+      if (set && set.size === 0) {
+        this.channels.delete(channel)
+      }
+      this.subscriberCount = Math.max(0, this.subscriberCount - 1)
+      if (this.subscriberCount === 0 && this.intervalId) {
+        clearInterval(this.intervalId)
+        this.intervalId = null
+      }
+    }
+  }
+
+  private emit(channel: string) {
+    const set = this.channels.get(channel)
+    if (!set) return
+    for (const fn of set) fn()
+  }
+
+  private ensureRunning() {
+    if (typeof window === "undefined" || this.intervalId) return
+    this.intervalId = setInterval(() => {
+      // Pause ticks when tab is hidden to save CPU/battery
+      if (typeof document !== "undefined" && document.hidden) return
+
+      const personIdx = Math.floor(Math.random() * PERSON_PROFILES.length)
+      const person = PERSON_PROFILES[personIdx]
+      if (!person) return
+      const mIdx = Math.floor(Math.random() * person.milestones.length)
+      const milestone = person.milestones[mIdx]
+      if (!milestone) return
+
+      const step = Math.random() > 0.48 ? 1 : -1
+      const tradeQty = [60, 110, 180, 240, 350, 500][
+        Math.floor(Math.random() * 6)
+      ]!
+      const tradeSide: "Yes" | "No" = Math.random() > 0.42 ? "Yes" : "No"
+
+      const current = this.yesPrices[milestone.id] ?? milestone.baseYesCents
+      const minBound = Math.max(8, milestone.baseYesCents - 5)
+      const maxBound = Math.min(92, milestone.baseYesCents + 5)
+      const nextVal = Math.max(minBound, Math.min(maxBound, current + step))
+
+      const execCents = tradeSide === "Yes" ? nextVal : 100 - nextVal
+      const notional = Number(((execCents / 100) * tradeQty).toFixed(2))
+
+      this.yesPrices[milestone.id] = nextVal
+      const volDelta = Math.round(tradeQty * 0.65)
+      this.volumes[milestone.id] =
+        (this.volumes[milestone.id] ?? milestone.baseVolume) + volDelta
+      this.totalVolume += volDelta
+
+      const curSpot =
+        this.trajectoryPrices[person.slug] ?? person.trajectory.spotPrice
+      const delta = Number(((Math.random() - 0.48) * 0.65).toFixed(2))
+      this.trajectoryPrices[person.slug] = Math.max(
+        10,
+        Number((curSpot + delta).toFixed(2))
+      )
+
+      this.tape = [
+        {
+          id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: "Just now",
+          personSlug: person.slug,
+          personName: person.name,
+          instrument: milestone.title,
+          kind: "milestone" as const,
+          action: "Buy" as const,
+          side: tradeSide,
+          priceDisplay: `${execCents}¢`,
+          quantity: tradeQty,
+          notional,
+          fee: Number((tradeQty * 0.01).toFixed(2)),
+          isUser: false,
+        },
+        ...this.tape,
+      ].slice(0, 30)
+
+      this.priceVersion++
+
+      this.emit(`m:${milestone.id}`)
+      this.emit(`v:${milestone.id}`)
+      this.emit(`t:${person.slug}`)
+      this.emit("tape")
+      this.emit("totalVol")
+      this.emit("prices")
+    }, 4500)
+  }
+
+  recordFill(
+    fill: TradeFill,
+    opts?: {
+      milestoneId?: string
+      priceImpact?: number
+      volumeDelta?: number
+    }
+  ) {
+    this.tape = [fill, ...this.tape].slice(0, 30)
+    if (opts?.milestoneId) {
+      if (opts.priceImpact) {
+        const cur = this.yesPrices[opts.milestoneId] ?? 50
+        this.yesPrices[opts.milestoneId] = Math.max(
+          5,
+          Math.min(95, cur + opts.priceImpact)
+        )
+        this.emit(`m:${opts.milestoneId}`)
+      }
+      if (opts.volumeDelta) {
+        this.volumes[opts.milestoneId] =
+          (this.volumes[opts.milestoneId] ?? 0) + opts.volumeDelta
+        this.totalVolume += opts.volumeDelta
+        this.emit(`v:${opts.milestoneId}`)
+        this.emit("totalVol")
+      }
+    }
+    this.priceVersion++
+    this.emit("tape")
+    this.emit("prices")
+  }
+}
+
+const marketTicker = new MarketTickerStore()
+
+export function useMilestonePrice(
+  milestoneId: string,
+  fallback: number
+): number {
+  return React.useSyncExternalStore(
+    React.useCallback(
+      (cb) => marketTicker.subscribe(`m:${milestoneId}`, cb),
+      [milestoneId]
+    ),
+    () => marketTicker.yesPrices[milestoneId] ?? fallback,
+    () => fallback
+  )
+}
+
+export function useMilestoneVolume(
+  milestoneId: string,
+  fallback: number
+): number {
+  return React.useSyncExternalStore(
+    React.useCallback(
+      (cb) => marketTicker.subscribe(`v:${milestoneId}`, cb),
+      [milestoneId]
+    ),
+    () => marketTicker.volumes[milestoneId] ?? fallback,
+    () => fallback
+  )
+}
+
+export function useTrajectorySpot(
+  personSlug: string,
+  fallback: number
+): number {
+  return React.useSyncExternalStore(
+    React.useCallback(
+      (cb) => marketTicker.subscribe(`t:${personSlug}`, cb),
+      [personSlug]
+    ),
+    () => marketTicker.trajectoryPrices[personSlug] ?? fallback,
+    () => fallback
+  )
+}
+
+export function useLiveTape(): TradeFill[] {
+  return React.useSyncExternalStore(
+    React.useCallback((cb) => marketTicker.subscribe("tape", cb), []),
+    () => marketTicker.tape,
+    () => marketTicker.tape
+  )
+}
+
+export function usePlatformVolume(): number {
+  return React.useSyncExternalStore(
+    React.useCallback((cb) => marketTicker.subscribe("totalVol", cb), []),
+    () => marketTicker.totalVolume,
+    () => marketTicker.totalVolume
+  )
+}
+
+export function usePortfolioValuation() {
+  const { cashBalance, realizedPnl, milestonePositions, trajectoryPositions } =
+    usePreflop()
+  const hasPositions =
+    milestonePositions.length > 0 || trajectoryPositions.length > 0
+
+  // Only subscribe to price ticks when the user actually holds open positions!
+  const priceVersion = React.useSyncExternalStore(
+    React.useCallback(
+      (cb) => (hasPositions ? marketTicker.subscribe("prices", cb) : () => {}),
+      [hasPositions]
+    ),
+    () => (hasPositions ? marketTicker.priceVersion : 0),
+    () => 0
+  )
+
+  return React.useMemo(() => {
+    void priceVersion
+    let mVal = 0
+    let mCost = 0
+    for (const pos of milestonePositions) {
+      const yesCents =
+        marketTicker.yesPrices[pos.milestoneId] ?? pos.avgPriceCents
+      const markCents = pos.side === "Yes" ? yesCents : 100 - yesCents
+      mVal += pos.contracts * (markCents / 100)
+      mCost += pos.totalCost
+    }
+
+    let tVal = 0
+    let tCost = 0
+    for (const pos of trajectoryPositions) {
+      const spot = marketTicker.trajectoryPrices[pos.personSlug] ?? pos.avgPrice
+      tVal += pos.units * spot
+      tCost += pos.totalCost
+    }
+
+    const positionsValue = Number((mVal + tVal).toFixed(2))
+    const unrealizedPnl = Number((mVal + tVal - (mCost + tCost)).toFixed(2))
+    const totalEquity = Number((cashBalance + positionsValue).toFixed(2))
+    const netPnl = Number((unrealizedPnl + realizedPnl).toFixed(2))
+
+    return {
+      milestoneValue: Number(mVal.toFixed(2)),
+      trajectoryValue: Number(tVal.toFixed(2)),
+      positionsValue,
+      unrealizedPnl,
+      realizedPnl,
+      totalEquity,
+      netPnl,
+    }
+  }, [
+    cashBalance,
+    realizedPnl,
+    milestonePositions,
+    trajectoryPositions,
+    priceVersion,
+  ])
+}
+
 interface PreflopContextValue {
   hydrated: boolean
   user: UserProfile
@@ -276,18 +556,17 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
   const [fills, setFills] = React.useState<TradeFill[]>([])
   const [drafts, setDrafts] = React.useState<CovenantDraft[]>([])
 
-  const [liveYesPrices, setLiveYesPrices] =
-    React.useState<Record<string, number>>(buildInitialPrices)
-  const [liveTrajectoryPrices, setLiveTrajectoryPrices] = React.useState<
-    Record<string, number>
-  >(buildInitialTrajectoryPrices)
-  const [liveVolumes, setLiveVolumes] =
-    React.useState<Record<string, number>>(buildInitialVolumes)
-  const [marketTape, setMarketTape] = React.useState<TradeFill[]>(buildSeedTape)
-
   const [onboardingOpen, setOnboardingOpen] = React.useState(false)
   const [onboardingDefaultRole, setOnboardingDefaultRole] =
     React.useState<EarlyAccessRole>("back")
+
+  // Refs for stable callbacks (never re-created on account changes)
+  const cashRef = React.useRef(cashBalance)
+  cashRef.current = cashBalance
+  const milestonePosRef = React.useRef(milestonePositions)
+  milestonePosRef.current = milestonePositions
+  const trajectoryPosRef = React.useRef(trajectoryPositions)
+  trajectoryPosRef.current = trajectoryPositions
 
   // Hydrate persisted desk state from localStorage
   React.useEffect(() => {
@@ -342,120 +621,45 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
     drafts,
   ])
 
-  // Gentle realistic live order-flow ticks (every 4.5s)
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      const personIdx = Math.floor(Math.random() * PERSON_PROFILES.length)
-      const person = PERSON_PROFILES[personIdx]
-      if (!person) return
-      const mIdx = Math.floor(Math.random() * person.milestones.length)
-      const milestone = person.milestones[mIdx]
-      if (!milestone) return
-
-      const step = Math.random() > 0.48 ? 1 : -1
-      const tradeQty = [60, 110, 180, 240, 350, 500][
-        Math.floor(Math.random() * 6)
-      ]!
-      const tradeSide: "Yes" | "No" = Math.random() > 0.42 ? "Yes" : "No"
-
-      setLiveYesPrices((prev) => {
-        const current = prev[milestone.id] ?? milestone.baseYesCents
-        const minBound = Math.max(8, milestone.baseYesCents - 5)
-        const maxBound = Math.min(92, milestone.baseYesCents + 5)
-        const nextVal = Math.max(minBound, Math.min(maxBound, current + step))
-
-        const execCents = tradeSide === "Yes" ? nextVal : 100 - nextVal
-        const notional = Number(((execCents / 100) * tradeQty).toFixed(2))
-
-        setMarketTape((tapePrev) =>
-          [
-            {
-              id: `sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              timestamp: "Just now",
-              personSlug: person.slug,
-              personName: person.name,
-              instrument: milestone.title,
-              kind: "milestone" as const,
-              action: "Buy" as const,
-              side: tradeSide,
-              priceDisplay: `${execCents}¢`,
-              quantity: tradeQty,
-              notional,
-              fee: Number((tradeQty * 0.01).toFixed(2)),
-              isUser: false,
-            },
-            ...tapePrev,
-          ].slice(0, 30)
-        )
-
-        return { ...prev, [milestone.id]: nextVal }
-      })
-
-      setLiveVolumes((prev) => ({
-        ...prev,
-        [milestone.id]:
-          (prev[milestone.id] ?? milestone.baseVolume) +
-          Math.round(tradeQty * 0.65),
-      }))
-
-      // Gentle trajectory unit tick
-      setLiveTrajectoryPrices((prev) => {
-        const cur = prev[person.slug] ?? person.trajectory.spotPrice
-        const delta = Number(((Math.random() - 0.48) * 0.65).toFixed(2))
-        const nextSpot = Math.max(10, Number((cur + delta).toFixed(2)))
-        return { ...prev, [person.slug]: nextSpot }
-      })
-    }, 4500)
-
-    return () => clearInterval(interval)
-  }, [])
-
   const getMilestoneYesCents = React.useCallback(
     (milestoneId: string, fallback: number) =>
-      liveYesPrices[milestoneId] ?? fallback,
-    [liveYesPrices]
+      marketTicker.yesPrices[milestoneId] ?? fallback,
+    []
   )
 
   const getMilestoneVolume = React.useCallback(
     (milestoneId: string, fallback: number) =>
-      liveVolumes[milestoneId] ?? fallback,
-    [liveVolumes]
+      marketTicker.volumes[milestoneId] ?? fallback,
+    []
   )
 
   const getTrajectoryPrice = React.useCallback(
     (personSlug: string, fallback: number) =>
-      liveTrajectoryPrices[personSlug] ?? fallback,
-    [liveTrajectoryPrices]
+      marketTicker.trajectoryPrices[personSlug] ?? fallback,
+    []
   )
 
-  // Live portfolio valuation
+  // Snapshot valuation for backwards-compatible callers (live updates via usePortfolioValuation)
   const { positionsValue, unrealizedPnl } = React.useMemo(() => {
     let val = 0
     let cost = 0
-
     for (const pos of milestonePositions) {
-      const yesCents = liveYesPrices[pos.milestoneId] ?? pos.avgPriceCents
+      const yesCents =
+        marketTicker.yesPrices[pos.milestoneId] ?? pos.avgPriceCents
       const markCents = pos.side === "Yes" ? yesCents : 100 - yesCents
       val += pos.contracts * (markCents / 100)
       cost += pos.totalCost
     }
-
     for (const pos of trajectoryPositions) {
-      const spot = liveTrajectoryPrices[pos.personSlug] ?? pos.avgPrice
+      const spot = marketTicker.trajectoryPrices[pos.personSlug] ?? pos.avgPrice
       val += pos.units * spot
       cost += pos.totalCost
     }
-
     return {
       positionsValue: Number(val.toFixed(2)),
       unrealizedPnl: Number((val - cost).toFixed(2)),
     }
-  }, [
-    milestonePositions,
-    trajectoryPositions,
-    liveYesPrices,
-    liveTrajectoryPrices,
-  ])
+  }, [milestonePositions, trajectoryPositions])
 
   const totalEquity = Number((cashBalance + positionsValue).toFixed(2))
 
@@ -520,7 +724,8 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
         return false
       }
 
-      const currentYes = liveYesPrices[milestone.id] ?? milestone.baseYesCents
+      const currentYes =
+        marketTicker.yesPrices[milestone.id] ?? milestone.baseYesCents
       const marketCents = side === "Yes" ? currentYes : 100 - currentYes
       const execCents = Math.max(
         1,
@@ -538,9 +743,9 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       const fee = Number((contracts * 0.01).toFixed(2))
       const totalDebit = Number((notional + fee).toFixed(2))
 
-      if (totalDebit > cashBalance) {
+      if (totalDebit > cashRef.current) {
         toast.error(
-          `Insufficient buying power (${formatCurrency(cashBalance)} available).`
+          `Insufficient buying power (${formatCurrency(cashRef.current)} available).`
         )
         return false
       }
@@ -585,24 +790,6 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
         )
       })
 
-      // Subtle realistic price impact on larger fills
-      if (contracts >= 400) {
-        setLiveYesPrices((prev) => {
-          const cur = prev[milestone.id] ?? milestone.baseYesCents
-          const impact = side === "Yes" ? 1 : -1
-          return {
-            ...prev,
-            [milestone.id]: Math.max(5, Math.min(95, cur + impact)),
-          }
-        })
-      }
-
-      setLiveVolumes((prev) => ({
-        ...prev,
-        [milestone.id]:
-          (prev[milestone.id] ?? milestone.baseVolume) + Math.round(notional),
-      }))
-
       const newFill: TradeFill = {
         id: `usr-${Date.now()}`,
         timestamp: "Just now",
@@ -620,19 +807,25 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       }
 
       setFills((prev) => [newFill, ...prev])
-      setMarketTape((prev) => [newFill, ...prev].slice(0, 30))
+      marketTicker.recordFill(newFill, {
+        milestoneId: milestone.id,
+        priceImpact: contracts >= 400 ? (side === "Yes" ? 1 : -1) : 0,
+        volumeDelta: Math.round(notional),
+      })
 
       toast.success(
         `Filled: ${contracts.toLocaleString()} ${side} @ ${execCents}¢ · ${milestone.title}`
       )
       return true
     },
-    [cashBalance, liveYesPrices]
+    []
   )
 
   const sellMilestone = React.useCallback(
     (positionKey: string, contractsToSell?: number) => {
-      const existing = milestonePositions.find((p) => p.key === positionKey)
+      const existing = milestonePosRef.current.find(
+        (p) => p.key === positionKey
+      )
       if (!existing) return false
 
       const qty = Math.min(
@@ -640,7 +833,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
         Math.max(1, contractsToSell ?? existing.contracts)
       )
       const currentYes =
-        liveYesPrices[existing.milestoneId] ?? existing.avgPriceCents
+        marketTicker.yesPrices[existing.milestoneId] ?? existing.avgPriceCents
       const markCents =
         existing.side === "Yes" ? currentYes : 100 - currentYes
       const grossProceeds = Number((qty * (markCents / 100)).toFixed(2))
@@ -690,7 +883,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       }
 
       setFills((prev) => [fill, ...prev])
-      setMarketTape((prev) => [fill, ...prev].slice(0, 30))
+      marketTicker.recordFill(fill)
 
       const pnlPrefix = pnl >= 0 ? "+" : ""
       toast.success(
@@ -698,7 +891,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       )
       return true
     },
-    [milestonePositions, liveYesPrices]
+    []
   )
 
   const buyTrajectoryUnits = React.useCallback(
@@ -707,14 +900,16 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
         toast.error("Minimum order is 1 Trajectory Unit.")
         return false
       }
-      const spot = liveTrajectoryPrices[person.slug] ?? person.trajectory.spotPrice
+      const spot =
+        marketTicker.trajectoryPrices[person.slug] ??
+        person.trajectory.spotPrice
       const notional = Number((units * spot).toFixed(2))
       const fee = Number((notional * 0.0025).toFixed(2))
       const totalDebit = Number((notional + fee).toFixed(2))
 
-      if (totalDebit > cashBalance) {
+      if (totalDebit > cashRef.current) {
         toast.error(
-          `Insufficient buying power (${formatCurrency(cashBalance)} available).`
+          `Insufficient buying power (${formatCurrency(cashRef.current)} available).`
         )
         return false
       }
@@ -766,19 +961,19 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       }
 
       setFills((prev) => [fill, ...prev])
-      setMarketTape((prev) => [fill, ...prev].slice(0, 30))
+      marketTicker.recordFill(fill)
 
       toast.success(
         `Acquired ${units} ${person.trajectory.ticker} @ ${formatCurrency(spot)}`
       )
       return true
     },
-    [cashBalance, liveTrajectoryPrices]
+    []
   )
 
   const sellTrajectoryUnits = React.useCallback(
     (personSlug: string, unitsToSell?: number) => {
-      const existing = trajectoryPositions.find(
+      const existing = trajectoryPosRef.current.find(
         (p) => p.personSlug === personSlug
       )
       if (!existing) return false
@@ -787,7 +982,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
         existing.units,
         Math.max(1, unitsToSell ?? existing.units)
       )
-      const spot = liveTrajectoryPrices[personSlug] ?? existing.avgPrice
+      const spot = marketTicker.trajectoryPrices[personSlug] ?? existing.avgPrice
       const gross = Number((qty * spot).toFixed(2))
       const fee = Number((gross * 0.0025).toFixed(2))
       const net = Math.max(0, Number((gross - fee).toFixed(2)))
@@ -833,7 +1028,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       }
 
       setFills((prev) => [fill, ...prev])
-      setMarketTape((prev) => [fill, ...prev].slice(0, 30))
+      marketTicker.recordFill(fill)
 
       const pnlPrefix = pnl >= 0 ? "+" : ""
       toast.success(
@@ -841,7 +1036,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       )
       return true
     },
-    [trajectoryPositions, liveTrajectoryPrices]
+    []
   )
 
   const saveDraft = React.useCallback(
@@ -894,7 +1089,7 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       milestonePositions,
       trajectoryPositions,
       fills,
-      liveTape: marketTape,
+      liveTape: marketTicker.tape,
       drafts,
       onboardingOpen,
       setOnboardingOpen,
@@ -923,7 +1118,6 @@ export function PreflopProvider({ children }: { children: React.ReactNode }) {
       milestonePositions,
       trajectoryPositions,
       fills,
-      marketTape,
       drafts,
       onboardingOpen,
       onboardingDefaultRole,

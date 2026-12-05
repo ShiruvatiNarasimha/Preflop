@@ -1,5 +1,5 @@
-import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import type { Metadata, Viewport } from "next"
+import { Archivo, Geist, Geist_Mono, IBM_Plex_Mono, Newsreader } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
@@ -10,12 +10,39 @@ import { PreflopProvider } from "@/components/preflop/store"
 const geistSans = Geist({
   subsets: ["latin"],
   variable: "--font-geist-sans",
+  display: "swap",
 })
 
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
+  display: "swap",
 })
+
+const archivo = Archivo({
+  subsets: ["latin"],
+  variable: "--font-archivo",
+  display: "swap",
+})
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-newsreader",
+  display: "swap",
+})
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+})
+
+export const viewport: Viewport = {
+  themeColor: "#f8f7f4",
+  colorScheme: "light dark",
+}
 
 export const metadata: Metadata = {
   title: "Preflop | Trade on People — Human Capital Markets",
@@ -47,8 +74,12 @@ export default function RootLayout({
       className={cn(
         "scroll-smooth antialiased",
         geistSans.variable,
-        geistMono.variable
+        geistMono.variable,
+        archivo.variable,
+        newsreader.variable,
+        plexMono.variable
       )}
+      suppressHydrationWarning
     >
       <body className="min-h-screen bg-white text-black antialiased">
         <PreflopProvider>

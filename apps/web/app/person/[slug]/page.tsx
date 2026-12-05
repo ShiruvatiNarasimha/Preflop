@@ -44,8 +44,8 @@ export default async function PersonMarketPage({
     <AppShell>
       <React.Suspense
         fallback={
-          <div className="opus-container px-5 md:px-8 xl:px-0 py-16 text-[14px] text-[#808080]">
-            Loading market terminal...
+          <div className="p-8 text-center font-mono text-xs text-ink-3">
+            <span className="shimmer-text">Loading market terminal…</span>
           </div>
         }
       >

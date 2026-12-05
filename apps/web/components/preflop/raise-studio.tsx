@@ -5,26 +5,21 @@ import {
   Check,
   CheckCircle2,
   FileCheck2,
-  Layers,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react"
-import { Badge } from "@workspace/ui/components/badge"
-import { Button } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
-import { Input } from "@workspace/ui/components/input"
-import { Progress } from "@workspace/ui/components/progress"
 import { Slider } from "@workspace/ui/components/slider"
-import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { SectionEyebrow } from "./brand-marks"
+import { cn } from "@workspace/ui/lib/utils"
 import { CovenantProjectionChart } from "./charts"
 import { formatCurrency } from "./market-catalog"
+import {
+  PageBody,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  Pill,
+  StatCell,
+} from "./primitives"
 import { usePreflop } from "./store"
 
 const ELIGIBILITY_GATES = [
@@ -46,15 +41,15 @@ const REVIEW_PIPELINE = [
   "Pre-trading lockup",
 ] as const
 
-const CORAL_SLIDER_CLASS =
-  "[&_[data-slot=slider-track]]:h-1.5 [&_[data-slot=slider-track]]:bg-[#EFEFF2] [&_[data-slot=slider-range]]:bg-[#ff4665] [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-[#ff4665] [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-thumb]]:shadow-sm cursor-pointer"
+const SIGNAL_SLIDER_CLASS =
+  "[&_[data-slot=slider-track]]:h-1.5 [&_[data-slot=slider-track]]:bg-paper-sunken [&_[data-slot=slider-range]]:bg-signal [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-signal [&_[data-slot=slider-thumb]]:bg-paper-raised cursor-pointer"
 
 export function RaiseStudio() {
   const { user, drafts, saveDraft } = usePreflop()
 
   const [mode, setMode] = React.useState<"covenant" | "direct">("covenant")
 
-  // Covenant Modeler State (matching Preflop's real /raise defaults)
+  // Covenant Modeler State
   const [builderName, setBuilderName] = React.useState(user.name || "")
   const [projectTitle, setProjectTitle] = React.useState("")
   const [raiseAmount, setRaiseAmount] = React.useState(100_000)
@@ -63,7 +58,7 @@ export function RaiseStudio() {
   const [conversionUnitsPct, setConversionUnitsPct] = React.useState(2)
   const [charterAgreed, setCharterAgreed] = React.useState(true)
 
-  // Direct Listing State (matching Preflop's real /list 7 Hard Gates)
+  // Direct Listing State
   const [checkedGates, setCheckedGates] = React.useState<boolean[]>(() =>
     ELIGIBILITY_GATES.map((_, i) => i < 4)
   )
@@ -71,7 +66,7 @@ export function RaiseStudio() {
   const [directFloatPct, setDirectFloatPct] = React.useState(6)
   const [annualTebUsd, setAnnualTebUsd] = React.useState(320_000)
 
-  // Derived Covenant Math (exact Preflop breakeven: Raise / (share% * termYears))
+  // Derived Covenant Math
   const annualPaybackThreshold = Math.round(
     raiseAmount / Math.max(0.01, (incomeSharePct / 100) * termYears)
   )
@@ -120,598 +115,524 @@ export function RaiseStudio() {
   }
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <SectionEyebrow text="Primary Issuance Studio" />
-          <h1 className="mt-2.5 text-[32px] sm:text-[38px] font-medium leading-[1.08] tracking-[-0.03em] text-black">
-            Raise or Direct List
-          </h1>
-          <p className="mt-1.5 max-w-[560px] text-[14.5px] leading-[1.45] text-[#71717A]">
-            Model a finite Covenant raise against your future potential or verify
-            Direct Listing eligibility for perpetual Trajectory Units. Private
-            browser preview — nothing is published.
-          </p>
-        </div>
-
-        <Tabs
-          value={mode}
-          onValueChange={(v) => setMode(v as "covenant" | "direct")}
-        >
-          <TabsList className="h-10 rounded-full bg-white border border-black/[0.08] p-1">
-            <TabsTrigger
-              value="covenant"
-              className="rounded-full px-5 text-[13px] font-medium data-[state=active]:bg-black data-[state=active]:text-white cursor-pointer"
+    <PageBody>
+      <PageHeader
+        eyebrow="Primary Issuance Studio · Hard ≤25% Charter Cap"
+        title="Raise or Direct List"
+        description="Model a finite Covenant raise against your future potential or verify Direct Listing eligibility for perpetual Trajectory Units. Private browser preview — nothing is published."
+        actions={
+          <div className="inline-flex rounded-md border border-rule bg-paper-raised p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode("covenant")}
+              className={cn(
+                "h-7 rounded px-3 text-xs transition-colors cursor-pointer",
+                mode === "covenant"
+                  ? "bg-ink font-medium text-paper"
+                  : "text-ink-2 hover:text-ink"
+              )}
             >
               Raise (Covenant)
-            </TabsTrigger>
-            <TabsTrigger
-              value="direct"
-              className="rounded-full px-5 text-[13px] font-medium data-[state=active]:bg-black data-[state=active]:text-white cursor-pointer"
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("direct")}
+              className={cn(
+                "h-7 rounded px-3 text-xs transition-colors cursor-pointer",
+                mode === "direct"
+                  ? "bg-ink font-medium text-paper"
+                  : "text-ink-2 hover:text-ink"
+              )}
             >
               Direct List
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+            </button>
+          </div>
+        }
+      />
 
-      {/* Main 2-Column Interactive Studio */}
+      {/* Top Hairline KPI Strip */}
       {mode === "covenant" ? (
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-5 items-start">
-          {/* Left Interactive Covenant Parameters */}
-          <Card className="rounded-[22px] bg-white border-black/[0.07] shadow-none py-0">
-            <CardHeader className="px-6 pt-6 pb-2 flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-[18px] font-medium tracking-[-0.02em] text-black flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[#ff4665]" />
-                <span>Model Your Covenant Terms</span>
-              </CardTitle>
-              <Badge className="rounded-full bg-[#fff5f8] text-[#ff4665] border-0 text-[11px] font-medium">
-                Hard ≤25% Cap Enforced
-              </Badge>
-            </CardHeader>
+        <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-4">
+          <StatCell
+            label="Target Raise"
+            value={formatCurrency(raiseAmount, 0)}
+            note={`${incomeSharePct}% TEB × ${termYears} yrs`}
+            tone="signal"
+          />
+          <StatCell
+            label="Breakeven Annual TEB"
+            value={formatCurrency(annualPaybackThreshold, 0)}
+            note="1.0x principal payback threshold"
+          />
+          <StatCell
+            label="Retained Upside"
+            value={`${retainedPct}%`}
+            note={`Committed ${maxActiveCommitPct}% / 25% max`}
+            tone="ok"
+          />
+          <StatCell
+            label="Reserved Units"
+            value={reservedUnits.toLocaleString()}
+            note={`${conversionUnitsPct}% conversion reserve`}
+          />
+        </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-4">
+          <StatCell
+            label="Eligibility Gates"
+            value={`${passedGatesCount} / ${ELIGIBILITY_GATES.length}`}
+            note={allGatesPassed ? "Ready for screening" : "Complete all 7 gates"}
+            tone={allGatesPassed ? "ok" : "warn"}
+          />
+          <StatCell
+            label="Implied Unit Price"
+            value={formatCurrency(impliedUnitPrice)}
+            note={`Ticker $${ticker.toUpperCase() || "PREF"}`}
+            tone="signal"
+          />
+          <StatCell
+            label="Units to List"
+            value={directUnitsToList.toLocaleString()}
+            note={`${directFloatPct}% public float`}
+          />
+          <StatCell
+            label="Est. Reference Proceeds"
+            value={formatCurrency(estDirectProceeds, 0)}
+            note={`${100 - directFloatPct}% retained by issuer`}
+            tone="ok"
+          />
+        </div>
+      )}
 
-            <CardContent className="px-6 pb-6 pt-3">
-              <form onSubmit={handleSaveCovenant} className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="cov-name"
-                      className="block text-[12.5px] font-medium text-black/75 mb-1.5"
-                    >
-                      Your Name
-                    </label>
-                    <Input
-                      id="cov-name"
-                      type="text"
-                      placeholder="e.g. Jordan Kim"
-                      value={builderName}
-                      onChange={(e) => setBuilderName(e.target.value)}
-                      className="h-10 rounded-[12px] border-black/12 text-[14px] focus-visible:ring-[#ff4665]/25 focus-visible:border-[#ff4665]"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cov-project"
-                      className="block text-[12.5px] font-medium text-black/75 mb-1.5"
-                    >
-                      What You&apos;re Building
-                    </label>
-                    <Input
-                      id="cov-project"
-                      type="text"
-                      placeholder="e.g. Autonomous Robotics Lab"
-                      value={projectTitle}
-                      onChange={(e) => setProjectTitle(e.target.value)}
-                      className="h-10 rounded-[12px] border-black/12 text-[14px] focus-visible:ring-[#ff4665]/25 focus-visible:border-[#ff4665]"
-                    />
-                  </div>
-                </div>
-
-                {/* Shadcn Slider 1: Raise Amount */}
+      {mode === "covenant" ? (
+        <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+          {/* Left: Covenant Parameters Panel */}
+          <Panel>
+            <PanelHeader
+              title="Model Your Covenant Terms"
+              meta="Finite TEB share + optional conversion reserve"
+              action={<Pill tone="signal">≤25% Cap Enforced</Pill>}
+            />
+            <form onSubmit={handleSaveCovenant} className="space-y-5 p-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <div className="flex items-center justify-between text-[13.5px] mb-3 tabular-nums">
-                    <span className="font-medium text-black">
-                      Target Raise Amount
-                    </span>
-                    <span className="font-semibold text-[#ff4665]">
-                      {formatCurrency(raiseAmount, 0)}
-                    </span>
-                  </div>
-                  <Slider
-                    name="raiseAmount"
-                    aria-label="Target Raise Amount"
-                    min={25000}
-                    max={500000}
-                    step={25000}
-                    value={[raiseAmount]}
-                    onValueChange={([val]) => {
-                      if (typeof val === "number") setRaiseAmount(val)
-                    }}
-                    className={CORAL_SLIDER_CLASS}
-                  />
-                  <div className="flex justify-between text-[11px] text-[#71717A] mt-2 tabular-nums">
-                    <span>$25K</span>
-                    <span>$100K</span>
-                    <span>$250K</span>
-                    <span>$500K</span>
-                  </div>
-                </div>
-
-                {/* Shadcn Slider 2: Income / TEB Share */}
-                <div>
-                  <div className="flex items-center justify-between text-[13.5px] mb-3 tabular-nums">
-                    <span className="font-medium text-black">
-                      Finite Income / TEB Share
-                    </span>
-                    <span className="font-semibold text-black">
-                      {incomeSharePct}% for {termYears} years
-                    </span>
-                  </div>
-                  <Slider
-                    name="incomeSharePct"
-                    aria-label="Finite Income or TEB Share"
-                    min={1}
-                    max={12}
-                    step={0.5}
-                    value={[incomeSharePct]}
-                    onValueChange={([val]) => {
-                      if (typeof val === "number") setIncomeSharePct(val)
-                    }}
-                    className={CORAL_SLIDER_CLASS}
-                  />
-                </div>
-
-                {/* Shadcn Sliders 3 & 4 */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <div className="flex items-center justify-between text-[13px] mb-3 tabular-nums">
-                      <span className="font-medium text-black">
-                        Covenant Term
-                      </span>
-                      <span className="font-semibold text-black">
-                        {termYears} years
-                      </span>
-                    </div>
-                    <Slider
-                      name="termYears"
-                      aria-label="Covenant Term Years"
-                      min={3}
-                      max={10}
-                      step={1}
-                      value={[termYears]}
-                      onValueChange={([val]) => {
-                        if (typeof val === "number") setTermYears(val)
-                      }}
-                      className={CORAL_SLIDER_CLASS}
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-[13px] mb-3 tabular-nums">
-                      <span className="font-medium text-black">
-                        Post-Term Conversion
-                      </span>
-                      <span className="font-semibold text-black">
-                        {conversionUnitsPct}% Units
-                      </span>
-                    </div>
-                    <Slider
-                      name="conversionUnitsPct"
-                      aria-label="Post-Term Conversion Units"
-                      min={0.5}
-                      max={5}
-                      step={0.5}
-                      value={[conversionUnitsPct]}
-                      onValueChange={([val]) => {
-                        if (typeof val === "number") setConversionUnitsPct(val)
-                      }}
-                      className={CORAL_SLIDER_CLASS}
-                    />
-                  </div>
-                </div>
-
-                {/* Milestone Charter Consent */}
-                <label className="rounded-[14px] bg-[#FFF8FB] border border-[#ff4665]/18 p-4 flex items-start gap-3 cursor-pointer select-none">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={charterAgreed}
-                    onClick={() => setCharterAgreed((v) => !v)}
-                    className={`mt-0.5 h-[16px] w-[16px] rounded-[4px] border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                      charterAgreed
-                        ? "bg-[#FF4665] border-[#FF4665] text-white"
-                        : "bg-white border-[#FF4665]/75 text-transparent"
-                    }`}
+                  <label
+                    htmlFor="cov-name"
+                    className="mb-1.5 block font-mono text-[10px] tracking-[0.08em] text-ink-3 uppercase"
                   >
-                    <Check className="h-3 w-3 stroke-[3]" />
-                  </button>
-                  <span className="text-[12.5px] leading-[1.45] text-black/75">
-                    <strong className="text-black">
-                      Issuer Consent &amp; Milestone Charter:
-                    </strong>{" "}
-                    Preflop will never list health or injury, relationships or
-                    family, legal matters, or any topic I have not specifically
-                    approved.
+                    Your Name
+                  </label>
+                  <input
+                    id="cov-name"
+                    type="text"
+                    placeholder="e.g. Jordan Kim"
+                    value={builderName}
+                    onChange={(e) => setBuilderName(e.target.value)}
+                    className="h-9 w-full rounded-md border border-rule-strong bg-paper px-3 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-signal"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="cov-project"
+                    className="mb-1.5 block font-mono text-[10px] tracking-[0.08em] text-ink-3 uppercase"
+                  >
+                    What You&apos;re Building
+                  </label>
+                  <input
+                    id="cov-project"
+                    type="text"
+                    placeholder="e.g. Autonomous Robotics Lab"
+                    value={projectTitle}
+                    onChange={(e) => setProjectTitle(e.target.value)}
+                    className="h-9 w-full rounded-md border border-rule-strong bg-paper px-3 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-signal"
+                  />
+                </div>
+              </div>
+
+              {/* Slider 1: Raise Amount */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-medium text-ink">
+                    Target Raise Amount
                   </span>
-                </label>
+                  <span className="font-mono font-semibold text-signal">
+                    {formatCurrency(raiseAmount, 0)}
+                  </span>
+                </div>
+                <Slider
+                  name="raiseAmount"
+                  aria-label="Target Raise Amount"
+                  min={25000}
+                  max={500000}
+                  step={25000}
+                  value={[raiseAmount]}
+                  onValueChange={([val]) => {
+                    if (typeof val === "number") setRaiseAmount(val)
+                  }}
+                  className={SIGNAL_SLIDER_CLASS}
+                />
+                <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-3 tabular-nums">
+                  <span>$25K</span>
+                  <span>$100K</span>
+                  <span>$250K</span>
+                  <span>$500K</span>
+                </div>
+              </div>
 
-                <Button
-                  type="submit"
-                  disabled={!charterAgreed}
-                  className="h-11 w-full rounded-full bg-black text-white hover:bg-neutral-800 text-[14px] font-medium cursor-pointer"
-                >
-                  Save Covenant Term Sheet Preview
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+              {/* Slider 2: Income / TEB Share */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-medium text-ink">
+                    Finite Income / TEB Share
+                  </span>
+                  <span className="font-mono font-semibold text-ink">
+                    {incomeSharePct}% for {termYears} years
+                  </span>
+                </div>
+                <Slider
+                  name="incomeSharePct"
+                  aria-label="Income Share Percentage"
+                  min={2}
+                  max={15}
+                  step={1}
+                  value={[incomeSharePct]}
+                  onValueChange={([val]) => {
+                    if (typeof val === "number") setIncomeSharePct(val)
+                  }}
+                  className={SIGNAL_SLIDER_CLASS}
+                />
+                <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-3 tabular-nums">
+                  <span>2%</span>
+                  <span>5%</span>
+                  <span>10%</span>
+                  <span>15%</span>
+                </div>
+              </div>
 
-          {/* Right Live Term Sheet Preview + Recharts Cashflow Projection */}
-          <div className="space-y-4">
-            <Card className="rounded-[22px] bg-white border-black/[0.08] shadow-[0_20px_50px_-30px_rgba(0,0,0,0.14)] py-0">
-              <CardHeader className="px-6 pt-6 pb-2 flex flex-row items-center justify-between space-y-0">
-                <span className="text-[11px] uppercase tracking-[0.08em] text-[#ff4665] font-semibold">
-                  Live Covenant Preview
+              {/* Slider 3: Term Years */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-medium text-ink">Covenant Term</span>
+                  <span className="font-mono font-semibold text-ink">
+                    {termYears} Years
+                  </span>
+                </div>
+                <Slider
+                  name="termYears"
+                  aria-label="Covenant Term Years"
+                  min={3}
+                  max={10}
+                  step={1}
+                  value={[termYears]}
+                  onValueChange={([val]) => {
+                    if (typeof val === "number") setTermYears(val)
+                  }}
+                  className={SIGNAL_SLIDER_CLASS}
+                />
+                <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-3 tabular-nums">
+                  <span>3 yrs</span>
+                  <span>5 yrs</span>
+                  <span>7 yrs</span>
+                  <span>10 yrs</span>
+                </div>
+              </div>
+
+              {/* Slider 4: Optional Conversion Reserve */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between text-xs tabular-nums">
+                  <span className="font-medium text-ink">
+                    Optional Trajectory Unit Reserve
+                  </span>
+                  <span className="font-mono font-semibold text-ink">
+                    {conversionUnitsPct}% ({reservedUnits.toLocaleString()} units)
+                  </span>
+                </div>
+                <Slider
+                  name="conversionUnitsPct"
+                  aria-label="Conversion Reserve Percentage"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={[conversionUnitsPct]}
+                  onValueChange={([val]) => {
+                    if (typeof val === "number") setConversionUnitsPct(val)
+                  }}
+                  className={SIGNAL_SLIDER_CLASS}
+                />
+              </div>
+
+              {/* Charter Guardrail */}
+              <label className="flex items-start gap-2.5 rounded-md border border-rule bg-paper p-3 text-xs text-ink-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={charterAgreed}
+                  onChange={(e) => setCharterAgreed(e.target.checked)}
+                  className="mt-0.5 accent-[var(--signal)]"
+                />
+                <span>
+                  I acknowledge Preflop&apos;s hard charter cap: total lifetime
+                  human capital commitments across all instruments may never
+                  exceed 25%.
                 </span>
-                <Badge
-                  variant="secondary"
-                  className="rounded-full bg-[#F5F5F7] text-[#71717A] border-0 text-[11px] font-normal"
-                >
-                  Private browser model
-                </Badge>
-              </CardHeader>
+              </label>
 
-              <CardContent className="px-6 pb-6 pt-1">
-                <div className="text-[30px] font-medium tracking-[-0.03em] text-black tabular-nums">
-                  {formatCurrency(raiseAmount, 0)}{" "}
-                  <span className="text-[15px] font-normal text-[#71717A]">
-                    upfront
+              <button
+                type="submit"
+                disabled={!charterAgreed}
+                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-ink text-[13px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
+              >
+                <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />
+                Save Covenant Term Sheet Preview
+              </button>
+            </form>
+          </Panel>
+
+          {/* Right: Multi-Year Cashflow Projection + Guardrails */}
+          <div className="space-y-4">
+            <Panel>
+              <PanelHeader
+                title="Multi-Year TEB & Payout Projection"
+                meta="Assumes 16% compounded annual TEB growth"
+                action={<Pill tone="muted">Preview</Pill>}
+              />
+              <div className="p-4">
+                <CovenantProjectionChart
+                  raiseAmount={raiseAmount}
+                  incomeSharePct={incomeSharePct}
+                  termYears={termYears}
+                />
+              </div>
+            </Panel>
+
+            <Panel>
+              <PanelHeader
+                title="Charter Guardrails"
+                meta="Protocol-enforced invariants"
+              />
+              <div className="divide-y divide-rule text-xs">
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-ink-2">Active Commitment / Cap</span>
+                  <span className="font-mono font-medium text-ok tabular-nums">
+                    {maxActiveCommitPct}% / 25% max
                   </span>
                 </div>
-                <p className="mt-1 text-[13.5px] text-[#71717A]">
-                  {incomeSharePct}% TEB share for {termYears} years, converting
-                  to{" "}
-                  <span className="text-black font-medium">
-                    {conversionUnitsPct}% in perpetual Trajectory Units
-                  </span>{" "}
-                  after Year {termYears}.
-                </p>
-
-                <div className="mt-4 grid grid-cols-2 gap-3 tabular-nums">
-                  <div className="rounded-[14px] bg-[#F9F9FA] border border-black/[0.05] p-3.5">
-                    <div className="text-[11px] text-[#71717A]">
-                      Backer Payback Threshold
-                    </div>
-                    <div className="mt-1 text-[17px] font-medium text-black">
-                      ~{formatCurrency(annualPaybackThreshold, 0)} / yr
-                    </div>
-                  </div>
-                  <div className="rounded-[14px] bg-[#FFF8FB] border border-[#ff4665]/15 p-3.5">
-                    <div className="text-[11px] text-[#71717A]">
-                      You Permanently Retain
-                    </div>
-                    <div className="mt-1 text-[17px] font-medium text-[#ff4665]">
-                      {retainedPct}%+
-                    </div>
-                  </div>
-                  <div className="rounded-[14px] bg-[#F9F9FA] border border-black/[0.05] p-3.5">
-                    <div className="text-[11px] text-[#71717A]">
-                      Units Reserved
-                    </div>
-                    <div className="mt-1 text-[15.5px] font-medium text-black">
-                      {reservedUnits.toLocaleString()} / 10,000
-                    </div>
-                  </div>
-                  <div className="rounded-[14px] bg-[#F9F9FA] border border-black/[0.05] p-3.5">
-                    <div className="text-[11px] text-[#71717A]">
-                      25% Cap Status
-                    </div>
-                    <div className="mt-1 text-[15.5px] font-medium text-emerald-600 inline-flex items-center gap-1">
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>Compliant</span>
-                    </div>
-                  </div>
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-ink-2">Non-Dilutive Equity</span>
+                  <span className="font-mono text-ink">
+                    0% company cap-table dilution
+                  </span>
                 </div>
-
-                {/* Live Recharts ComposedChart: Projected TEB vs Covenant Payout */}
-                <div className="mt-5 rounded-[16px] bg-[#FAFAFB] border border-black/[0.06] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <span className="text-[12px] font-medium text-black">
-                      Projected {termYears}-Year TEB &amp; Covenant Payout
-                    </span>
-                    <div className="flex items-center gap-3 text-[11px] text-[#71717A]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-xs bg-[#E4E4E7]" />
-                        Est. TEB
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full bg-[#ff4665]" />
-                        {incomeSharePct}% Payout
-                      </span>
-                    </div>
-                  </div>
-                  <CovenantProjectionChart
-                    raiseAmount={raiseAmount}
-                    incomeSharePct={incomeSharePct}
-                    termYears={termYears}
-                  />
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-ink-2">Downside Floor</span>
+                  <span className="font-mono text-ink">
+                    $0 payment below income floor
+                  </span>
                 </div>
-
-                {/* Obligation Ledger Ceiling Progress */}
-                <div className="mt-4">
-                  <div className="flex justify-between text-[12px] mb-1.5 tabular-nums">
-                    <span className="text-black font-medium">
-                      Obligation Ledger Ceiling (≤25%)
-                    </span>
-                    <span className="text-[#71717A]">
-                      {maxActiveCommitPct}% / 25% max
-                    </span>
-                  </div>
-                  <Progress
-                    value={(maxActiveCommitPct / 25) * 100}
-                    className="h-2 bg-[#F1F1F4] [&_[data-slot=progress-indicator]]:bg-opus-gradient"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* 6-Stage Institutional Review Pipeline */}
-            <Card className="rounded-[20px] bg-white border-black/[0.07] shadow-none py-0">
-              <CardContent className="p-5">
-                <div className="text-[12.5px] font-medium text-black mb-3 flex items-center gap-1.5">
-                  <FileCheck2 className="h-4 w-4 text-[#ff4665]" />
-                  <span>Proposed 6-Stage Issuance Pipeline</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {REVIEW_PIPELINE.map((stage, i) => (
-                    <div
-                      key={stage}
-                      className="rounded-[10px] bg-[#FAFAFB] border border-black/[0.05] px-2.5 py-2 text-[11.5px]"
-                    >
-                      <span className="text-[#ff4665] font-mono font-semibold mr-1.5">
-                        0{i + 1}
-                      </span>
-                      <span className="text-black/80">{stage}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+            </Panel>
           </div>
         </div>
       ) : (
-        /* Direct Listing Tab: 7 Real Hard Eligibility Gates + Ticker Modeler */
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5 items-start">
-          <Card className="rounded-[22px] bg-white border-black/[0.07] shadow-none py-0">
-            <CardHeader className="px-6 pt-6 pb-3 flex flex-row items-start justify-between gap-4 space-y-0">
-              <div>
-                <CardTitle className="text-[19px] font-medium tracking-[-0.02em] text-black">
-                  7 Hard Eligibility Gates
-                </CardTitle>
-                <CardDescription className="mt-1 text-[13.5px] text-[#71717A]">
-                  Direct Listing is built for established builders, creators,
-                  and talent with 5+ years of documented trajectory.
-                </CardDescription>
-              </div>
-              <Badge className="rounded-full bg-[#fff5f8] text-[#ff4665] border-0 text-[12px] font-medium tabular-nums shrink-0">
-                {passedGatesCount} / 7 Met
-              </Badge>
-            </CardHeader>
-
-            <CardContent className="px-6 pb-6 pt-1 space-y-4">
-              <Progress
-                value={(passedGatesCount / ELIGIBILITY_GATES.length) * 100}
-                className="h-1.5 bg-[#F1F1F4] [&_[data-slot=progress-indicator]]:bg-[#ff4665]"
-              />
-
-              <div className="space-y-2.5">
-                {ELIGIBILITY_GATES.map((gate, idx) => {
-                  const checked = checkedGates[idx] ?? false
-                  return (
-                    <button
-                      key={gate}
-                      type="button"
-                      aria-pressed={checked}
-                      onClick={() => toggleGate(idx)}
-                      className={`w-full rounded-[14px] p-3.5 text-left border transition-all cursor-pointer flex items-start gap-3 ${
+        <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+          {/* Left: 7 Hard Eligibility Gates */}
+          <Panel>
+            <PanelHeader
+              title="Direct Listing Eligibility (7 Hard Gates)"
+              meta={`${passedGatesCount} of ${ELIGIBILITY_GATES.length} verified`}
+              action={
+                <Pill tone={allGatesPassed ? "ok" : "warn"}>
+                  {allGatesPassed ? "Eligible" : "Incomplete"}
+                </Pill>
+              }
+            />
+            <div className="divide-y divide-rule">
+              {ELIGIBILITY_GATES.map((gate, idx) => {
+                const checked = checkedGates[idx] ?? false
+                return (
+                  <button
+                    key={gate}
+                    type="button"
+                    onClick={() => toggleGate(idx)}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-paper/75 cursor-pointer"
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border",
                         checked
-                          ? "border-[#ff4665]/30 bg-[#fffbfc]"
-                          : "border-black/[0.08] bg-white hover:border-black/25"
-                      }`}
+                          ? "border-ok bg-ok text-paper"
+                          : "border-rule-strong bg-paper"
+                      )}
                     >
-                      <span
-                        className={`mt-0.5 h-5 w-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors ${
-                          checked
-                            ? "bg-[#ff4665] border-[#ff4665] text-white"
-                            : "border-black/20 text-transparent"
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-                      </span>
-                      <span className="text-[13.5px] leading-[1.4] text-black/85">
-                        {gate}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
+                      {checked ? <Check className="size-3" /> : null}
+                    </span>
+                    <span
+                      className={cn(
+                        "leading-relaxed",
+                        checked ? "text-ink" : "text-ink-2"
+                      )}
+                    >
+                      {gate}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </Panel>
 
-          {/* Right Direct List Ticker & Reference Valuation Preview */}
-          <Card className="rounded-[22px] bg-white border-black/[0.08] shadow-[0_20px_50px_-30px_rgba(0,0,0,0.14)] py-0">
-            <CardHeader className="px-6 pt-6 pb-2 flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-[18px] font-medium text-black flex items-center gap-2">
-                <Layers className="h-4 w-4 text-[#ff4665]" />
-                <span>Trajectory Unit Preview</span>
-              </CardTitle>
-              <Badge
-                className={`rounded-full border-0 text-[11px] font-medium ${
-                  allGatesPassed
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-[#F5F5F7] text-[#71717A]"
-                }`}
-              >
-                {allGatesPassed ? "Eligible" : "Complete 7/7 gates"}
-              </Badge>
-            </CardHeader>
-
-            <CardContent className="px-6 pb-6 pt-3">
-              <form onSubmit={handleSaveDirect} className="space-y-5">
-                <div className="grid grid-cols-2 gap-3.5">
+          {/* Right: Direct Listing Configurator + Pipeline */}
+          <div className="space-y-4">
+            <Panel>
+              <PanelHeader
+                title="Configure Perpetual Trajectory Float"
+                meta="Reference pricing preview"
+              />
+              <form onSubmit={handleSaveDirect} className="space-y-4 p-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label
-                      htmlFor="direct-ticker"
-                      className="block text-[12px] font-medium text-black/70 mb-1.5"
+                      htmlFor="dl-ticker"
+                      className="mb-1.5 block font-mono text-[10px] tracking-[0.08em] text-ink-3 uppercase"
                     >
-                      Personal Ticker (3–5 chars)
+                      Desired Ticker
                     </label>
-                    <Input
-                      id="direct-ticker"
+                    <input
+                      id="dl-ticker"
                       type="text"
                       maxLength={5}
                       value={ticker}
-                      onChange={(e) =>
-                        setTicker(
-                          e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase()
-                        )
-                      }
-                      className="h-10 rounded-[12px] border-black/12 text-[15px] font-mono font-semibold uppercase focus-visible:ring-[#ff4665]/25 focus-visible:border-[#ff4665]"
+                      onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                      className="h-9 w-full rounded-md border border-rule-strong bg-paper px-3 font-mono text-[13px] font-medium text-ink uppercase outline-none focus:border-signal"
                     />
                   </div>
-
                   <div>
                     <label
-                      htmlFor="direct-teb"
-                      className="block text-[12px] font-medium text-black/70 mb-1.5"
+                      htmlFor="dl-teb"
+                      className="mb-1.5 block font-mono text-[10px] tracking-[0.08em] text-ink-3 uppercase"
                     >
-                      Est. Annual TEB ($)
+                      Trailing Annual TEB (USD)
                     </label>
-                    <Input
-                      id="direct-teb"
+                    <input
+                      id="dl-teb"
                       type="number"
                       min={100000}
                       step={20000}
                       value={annualTebUsd}
                       onChange={(e) =>
-                        setAnnualTebUsd(
-                          Math.max(50000, Number(e.target.value) || 0)
-                        )
+                        setAnnualTebUsd(Math.max(50000, Number(e.target.value) || 0))
                       }
-                      className="h-10 rounded-[12px] border-black/12 text-[15px] font-medium tabular-nums focus-visible:ring-[#ff4665]/25 focus-visible:border-[#ff4665]"
+                      className="h-9 w-full rounded-md border border-rule-strong bg-paper px-3 font-mono text-[13px] text-ink tabular-nums outline-none focus:border-signal"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[13px] mb-3 tabular-nums">
-                    <span className="font-medium text-black">
-                      Initial Float Listed (Hard ≤25% Cap)
+                  <div className="mb-2.5 flex items-center justify-between text-xs tabular-nums">
+                    <span className="font-medium text-ink">
+                      Initial Public Float
                     </span>
-                    <span className="font-semibold text-[#ff4665]">
+                    <span className="font-mono font-semibold text-signal">
                       {directFloatPct}% ({directUnitsToList.toLocaleString()}{" "}
                       units)
                     </span>
                   </div>
                   <Slider
                     name="directFloatPct"
-                    aria-label="Initial Float Listed"
+                    aria-label="Direct Listing Float Percentage"
                     min={2}
                     max={20}
-                    step={0.5}
+                    step={1}
                     value={[directFloatPct]}
                     onValueChange={([val]) => {
                       if (typeof val === "number") setDirectFloatPct(val)
                     }}
-                    className={CORAL_SLIDER_CLASS}
+                    className={SIGNAL_SLIDER_CLASS}
                   />
                 </div>
 
-                <div className="rounded-[16px] bg-[#F9F9FA] border border-black/[0.06] p-4 space-y-2.5 text-[13px] tabular-nums">
-                  <div className="flex justify-between">
-                    <span className="text-[#71717A]">Ticker</span>
-                    <span className="font-mono font-semibold text-black">
-                      ${ticker || "PREF"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#71717A]">
-                      Illustrative ref. price
-                    </span>
-                    <span className="font-medium text-black">
-                      {formatCurrency(impliedUnitPrice)} / unit
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#71717A]">
-                      Est. auction proceeds
-                    </span>
-                    <span className="font-semibold text-black">
-                      {formatCurrency(estDirectProceeds, 0)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between pt-2.5 border-t border-black/[0.06]">
-                    <span className="text-[#71717A]">
-                      You permanently retain
-                    </span>
-                    <span className="font-semibold text-[#ff4665]">
-                      {(100 - directFloatPct).toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-
-                <Button
+                <button
                   type="submit"
-                  disabled={!allGatesPassed}
-                  className="h-11 w-full rounded-full bg-black text-white hover:bg-neutral-800 text-[14px] font-medium cursor-pointer"
+                  disabled={!allGatesPassed || !charterAgreed}
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-ink text-[13px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
                 >
+                  <FileCheck2 className="size-3.5" strokeWidth={1.75} />
                   {allGatesPassed
-                    ? `Save $${ticker || "PREF"} Direct Listing Preview`
-                    : `Confirm All 7 Gates (${passedGatesCount}/7)`}
-                </Button>
+                    ? "Save Direct Listing Preview"
+                    : `Complete ${ELIGIBILITY_GATES.length - passedGatesCount} Remaining Gates`}
+                </button>
               </form>
-            </CardContent>
-          </Card>
+            </Panel>
+
+            <Panel>
+              <PanelHeader
+                title="6-Stage Issuance Audit Pipeline"
+                meta="Standard pre-trading sequence"
+              />
+              <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
+                {REVIEW_PIPELINE.map((stage, i) => (
+                  <div
+                    key={stage}
+                    className="rounded-md border border-rule bg-paper px-3 py-2"
+                  >
+                    <p className="font-mono text-[10px] text-ink-3">
+                      0{i + 1}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-ink">
+                      {stage}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          </div>
         </div>
       )}
 
-      {/* Saved Drafts Strip */}
-      {drafts.length > 0 && (
-        <Card className="mt-6 rounded-[20px] bg-white border-black/[0.07] shadow-none py-0">
-          <CardHeader className="px-6 pt-5 pb-2">
-            <CardTitle className="text-[15.5px] font-medium text-black flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#ff4665]" />
-              <span>Saved Private Previews ({drafts.length})</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-6 pb-6 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {drafts.map((d) => (
-                <div
-                  key={d.id}
-                  className="rounded-[14px] bg-[#FAFAFB] border border-black/[0.06] p-4 flex items-center justify-between gap-4 tabular-nums"
-                >
+      {/* Saved Drafts Table */}
+      {drafts.length > 0 ? (
+        <Panel className="mt-6 overflow-hidden">
+          <PanelHeader
+            title="Saved Term Sheet Drafts"
+            meta={`${drafts.length} stored locally`}
+          />
+          <div className="divide-y divide-rule">
+            {drafts.map((d) => (
+              <div
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]"
+              >
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="size-4 text-ok" />
                   <div>
-                    <div className="text-[14px] font-medium text-black">
-                      {d.builderName} · {d.projectTitle}
-                    </div>
-                    <div className="mt-0.5 text-[12px] text-[#71717A]">
-                      {d.mode === "covenant"
-                        ? `${formatCurrency(d.raiseAmount ?? 100000, 0)} · ${d.incomeSharePct}% / ${d.termYears}yr → ${d.conversionUnitsPct}% Units`
-                        : `Ticker $${d.ticker} · Est. ${formatCurrency(d.raiseAmount ?? 0, 0)}`}{" "}
-                      · Saved {d.createdAt}
-                    </div>
+                    <p className="font-medium text-ink">{d.projectTitle}</p>
+                    <p className="font-mono text-[11px] text-ink-3">
+                      {d.builderName} · {d.createdAt} · Retained {d.retainedPct}
+                      %
+                    </p>
                   </div>
-                  <Badge className="rounded-full bg-[#fff0f5] text-[#ff4665] border-0 shrink-0">
-                    {d.retainedPct}% kept
-                  </Badge>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                <div className="flex items-center gap-2.5">
+                  <Pill tone={d.mode === "covenant" ? "signal" : "neutral"}>
+                    {d.mode === "covenant" ? "Covenant" : "Direct List"}
+                  </Pill>
+                  {d.raiseAmount ? (
+                    <span className="font-mono text-xs font-semibold text-ink tabular-nums">
+                      {formatCurrency(d.raiseAmount, 0)}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : (
+        <div className="mt-6 flex items-center gap-2.5 rounded-lg border border-rule bg-paper-raised px-4 py-3 text-xs text-ink-2">
+          <ShieldCheck className="size-4 shrink-0 text-signal" />
+          <span>
+            All term sheet simulations are saved strictly to your browser&apos;s
+            local storage and never broadcast to external counterparties.
+          </span>
+        </div>
       )}
-    </div>
+    </PageBody>
   )
 }
