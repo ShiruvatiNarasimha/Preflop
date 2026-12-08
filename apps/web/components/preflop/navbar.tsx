@@ -207,6 +207,19 @@ export function PreflopNavbar({
           {/* Right CTA & Mobile Trigger */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
+              href="/booth"
+              className={cn(
+                "hidden lg:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-medium transition-colors duration-200",
+                isSolid
+                  ? "border-black/15 bg-black/[0.03] text-black hover:bg-black/[0.07]"
+                  : "border-white/30 bg-white/[0.10] text-white hover:bg-white/[0.18]"
+              )}
+            >
+              <span className="size-1.5 rounded-full bg-[#ff4665]" />
+              NYC Booth
+            </Link>
+
+            <Link
               href="/markets"
               className={cn(
                 "hidden sm:inline-flex items-center text-[13.5px] font-medium transition-colors duration-200 px-2 py-1",
@@ -619,6 +632,14 @@ export function PreflopNavbar({
                   className="w-full h-[44px] rounded-full border border-black/15 text-black text-[15px] font-medium flex items-center justify-center"
                 >
                   Open Live Markets
+                </Link>
+                <Link
+                  href="/booth"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full h-[44px] rounded-full border border-[#ff4665]/40 bg-[#ff4665]/10 text-black text-[15px] font-medium flex items-center justify-center gap-2"
+                >
+                  <span className="size-2 rounded-full bg-[#ff4665]" />
+                  NYC Pop-Up Exchange Booth
                 </Link>
               </div>
             </div>

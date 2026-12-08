@@ -15,6 +15,7 @@ import {
   SearchIcon,
   Sparkles,
   SunIcon,
+  Tv,
   Wallet,
   XIcon,
 } from "lucide-react"
@@ -182,19 +183,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : null
   const activePerson = personSlug ? getPersonBySlug(personSlug) : undefined
 
-  const currentTitle = pathname.startsWith("/genesis")
-    ? "Milestone Genesis Engine"
-    : pathname.startsWith("/portfolio")
-      ? "Portfolio & Fill Ledger"
-      : pathname.startsWith("/raise")
-        ? "Raise & Direct List Studio"
-        : activePerson
-          ? `${activePerson.name} (${activePerson.trajectory.ticker})`
-          : "Live Markets Matrix"
+  const currentTitle = pathname.startsWith("/booth")
+    ? "SoHo Live People Exchange · Floor 01"
+    : pathname.startsWith("/genesis")
+      ? "Milestone Genesis Engine"
+      : pathname.startsWith("/portfolio")
+        ? "Portfolio & Fill Ledger"
+        : pathname.startsWith("/raise")
+          ? "Raise & Direct List Studio"
+          : activePerson
+            ? `${activePerson.name} (${activePerson.trajectory.ticker})`
+            : "Live Markets Matrix"
 
   const quickCommands = React.useMemo(() => {
     const q = cmdQuery.trim().toLowerCase()
     const base = [
+      { label: "Open NYC Pop-Up Exchange Booth (Jumbotron + QR Funnel)", href: "/booth", hint: "Growth Live" },
       { label: "Open Milestone Genesis Engine (Cold-Start Pricing)", href: "/genesis", hint: "Genesis" },
       { label: "Open Live Markets Matrix (40 Contracts)", href: "/markets", hint: "Exchange" },
       { label: "Open Portfolio & Mark-to-Market Ledger", href: "/portfolio", hint: "Portfolio" },
@@ -365,6 +369,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="flex-1 truncate">Raise &amp; Direct List</span>
                     <span className="font-mono text-[10px] text-signal tabular-nums">
                       ≤25%
+                    </span>
+                  </>
+                ) : null}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/booth"
+                onClick={onNavigate}
+                title={collapsed ? "NYC Pop-Up Booth" : undefined}
+                className={cn(
+                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors",
+                  pathname.startsWith("/booth")
+                    ? "bg-paper-sunken font-medium text-ink"
+                    : "text-ink-2 hover:bg-paper-sunken/70 hover:text-ink"
+                )}
+              >
+                <Tv
+                  className="size-4 shrink-0 text-ok"
+                  strokeWidth={1.75}
+                />
+                {!collapsed ? (
+                  <>
+                    <span className="flex-1 truncate">NYC Pop-Up Booth</span>
+                    <span className="font-mono text-[10px] text-ok tabular-nums">
+                      LIVE
                     </span>
                   </>
                 ) : null}
